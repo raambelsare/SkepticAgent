@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI Research Paper Skeptic Agent - Audit scientific publications, detect p-hacking, small sample sizes, overclaiming, and generate actionable next steps.">
+    <title>AI Research Paper Skeptic Agent</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="glow-bg"></div>
+    
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <i class="fa-solid fa-microscope-slash logo-icon"></i>
+                <h1>Skeptic<span>Agent</span></h1>
+                <div class="status-pulse" id="backend-status" title="Backend connected"></div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" id="open-settings-btn" title="API Settings">
+                    <i class="fa-solid fa-gear"></i> Settings
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- Setup & Controls Column -->
+        <section class="controls-section card glass">
+            <div class="tab-headers">
+                <button class="tab-header active" data-tab="search-tab">
+                    <i class="fa-solid fa-magnifying-glass"></i> Search arXiv
+                </button>
+                <button class="tab-header" data-tab="manual-tab">
+                    <i class="fa-solid fa-keyboard"></i> Paste Abstract
+                </button>
+                <button class="tab-header" data-tab="examples-tab">
+                    <i class="fa-solid fa-flask"></i> Landmark Cases
+                </button>
+            </div>
+
+            <div class="tab-contents">
+                <!-- Search arXiv Tab -->
+                <div class="tab-content active" id="search-tab">
+                    <p class="tab-desc">Search arXiv by title, query terms, or enter a direct arXiv ID (e.g., 2307.12008).</p>
+                    <form id="search-form" class="search-form">
+                        <div class="search-input-wrapper">
+                            <i class="fa-solid fa-search input-icon"></i>
+                            <input type="text" id="search-input" placeholder="e.g., room-temperature superconductor or 1706.03762" required autocomplete="off">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Search</button>
+                    </form>
+                    <div id="search-results" class="search-results-list">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-book-open"></i>
+                            <p>Search results will appear here</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual Paste Tab -->
+                <div class="tab-content" id="manual-tab">
+                    <p class="tab-desc">Paste paper details and abstract manually to run the skepticism audit on non-arXiv literature.</p>
+                    <form id="manual-form" class="manual-form">
+                        <div class="form-group">
+                            <label for="manual-title">Paper Title *</label>
+                            <input type="text" id="manual-title" placeholder="e.g., Power Posing: Brief Nonverbal Displays..." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="manual-authors">Authors (comma separated)</label>
+                            <input type="text" id="manual-authors" placeholder="e.g., Dana Carney, Amy Cuddy">
+                        </div>
+                        <div class="form-group">
+                            <label for="manual-abstract">Abstract / Paper Text *</label>
+                            <textarea id="manual-abstract" rows="10" placeholder="Paste abstract, introduction, or key text here (up to 20,000 characters)..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fa-solid fa-circle-check"></i> Run Skeptic Audit
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Examples Tab -->
+                <div class="tab-content" id="examples-tab">
+                    <p class="tab-desc">Explore pre-computed skepticism audits of famous scientific papers to try the agent immediately without an API key.</p>
+                    <div class="examples-grid" id="examples-container">
+                        <!-- Loaded dynamically -->
+                        <div class="loading-spinner"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analysis Dashboard Column -->
+        <section class="dashboard-section">
+            <div id="welcome-card" class="card glass welcome-card">
+                <i class="fa-solid fa-shield-halved welcome-icon"></i>
+                <h2>Welcome to Research Paper Skeptic Agent</h2>
+                <p>Base your decisions on scientific evidence, not media hype. This agent downloads paper details, segments the PDF text, and executes a multi-dimensional skeptic review covering:</p>
+                <div class="features-list">
+                    <div class="feature-item"><i class="fa-solid fa-check"></i> Sample Size & Selectivity</div>
+                    <div class="feature-item"><i class="fa-solid fa-check"></i> Baseline and Control Comparisons</div>
+                    <div class="feature-item"><i class="fa-solid fa-check"></i> Overclaiming & Confounding Factors</div>
+                    <div class="feature-item"><i class="fa-solid fa-check"></i> Open Science (Data & Code Check)</div>
+                </div>
+                <div class="api-warning-box">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span><strong>Note:</strong> A Gemini API key is required to analyze new papers. You can set it in the <strong>Settings</strong> button in the header. To test the app immediately, switch to the <strong>Landmark Cases</strong> tab!</span>
+                </div>
+            </div>
+
+            <!-- Main Dashboard Output (Hidden initially) -->
+            <div id="dashboard-results" class="dashboard-results-container" style="display: none;">
+                <!-- Overview Row -->
+                <div class="dashboard-row grid-2-1">
+                    <!-- Left: Metadata & Score Summary -->
+                    <div class="card glass card-main-verdict">
+                        <div class="paper-header">
+                            <span class="category-badge" id="dash-category">cond-mat.supr-con</span>
+                            <h2 id="dash-title">The First Room-Temperature Ambient-Pressure Superconductor</h2>
+                            <p class="authors-list" id="dash-authors">Sukbae Lee, Ji-Hoon Kim, Young-Wan Kwon</p>
+                            <div class="published-date">Published: <span id="dash-published">2023-07-22</span></div>
+                        </div>
+                        <hr class="divider">
+                        <div class="verdict-summary">
+                            <h3>Skeptic Verdict Summary</h3>
+                            <p id="dash-summary">Summary content goes here...</p>
+                        </div>
+                    </div>
+
+                    <!-- Right: Score Ring -->
+                    <div class="card glass card-score-meter text-center">
+                        <h3>Skepticism Index</h3>
+                        <div class="gauge-wrapper">
+                            <canvas id="scoreGauge" width="180" height="180"></canvas>
+                            <div class="gauge-text">
+                                <span class="gauge-value" id="dash-score">0</span>
+                                <span class="gauge-label">Score</span>
+                            </div>
+                        </div>
+                        <div class="status-badge" id="dash-status">Extreme Skepticism</div>
+                        <div class="replication-odds-box">
+                            <span class="label">Replication Likelihood:</span>
+                            <span class="value" id="dash-replication-val">Extremely Low (<1%)</span>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" id="dash-replication-bar" style="width: 5%;"></div>
+                            </div>
+                            <p class="rationale" id="dash-replication-rationale">...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs Row for detailed review -->
+                <div class="dashboard-tabs-wrapper">
+                    <div class="dashboard-tab-headers">
+                        <button class="dash-tab-header active" data-dash-tab="pitfalls-dash-tab">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Critical Pitfalls
+                        </button>
+                        <button class="dash-tab-header" data-dash-tab="claims-dash-tab">
+                            <i class="fa-solid fa-list-check"></i> Claims vs. Critique
+                        </button>
+                        <button class="dash-tab-header" data-dash-tab="action-dash-tab">
+                            <i class="fa-solid fa-lightbulb"></i> Action Plan
+                        </button>
+                        <button class="dash-tab-header" data-dash-tab="reading-dash-tab">
+                            <i class="fa-solid fa-circle-nodes"></i> Context & Readings
+                        </button>
+                    </div>
+
+                    <div class="dashboard-tab-contents card glass">
+                        <!-- Tab: Pitfalls -->
+                        <div class="dash-tab-content active" id="pitfalls-dash-tab">
+                            <h3>Pitfalls Checklist</h3>
+                            <div class="pitfalls-list" id="dash-pitfalls-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Tab: Claims & Critique -->
+                        <div class="dash-tab-content" id="claims-dash-tab">
+                            <h3>Claims & Methodology Evaluation</h3>
+                            <div class="table-responsive">
+                                <table class="claims-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 30%">Author Claim</th>
+                                            <th style="width: 30%">Evidence / Method</th>
+                                            <th style="width: 40%">Skeptic Critique</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dash-claims-container">
+                                        <!-- Loaded dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Tab: Action Plan -->
+                        <div class="dash-tab-content" id="action-dash-tab">
+                            <h3>Actionable Next Steps for Decision-Makers</h3>
+                            <p class="subtext">Before implementing, funding, or relying on these findings, complete the following due diligence checks:</p>
+                            <div class="action-list" id="dash-actions-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Tab: Suggested Readings -->
+                        <div class="dash-tab-content" id="reading-dash-tab">
+                            <h3>Suggested Readings & Context</h3>
+                            <p class="subtext">Consult the following literature and opposing studies to get a balanced view of this research topic:</p>
+                            <ul class="reading-list" id="dash-readings-container">
+                                <!-- Loaded dynamically -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay" style="display: none;">
+        <div class="modal card glass">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                <button class="btn-close" id="close-settings-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="settings-form">
+                    <div class="form-group">
+                        <label for="gemini-key">Gemini API Key</label>
+                        <div class="password-input-wrapper">
+                            <input type="password" id="gemini-key" placeholder="Enter your GEMINI_API_KEY...">
+                            <button type="button" class="btn-toggle-password" id="toggle-key-visibility" title="Show/Hide Key">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                        <small class="form-help">Your key is stored securely in your browser's local storage and is only sent to your local backend server to make authorized Gemini API calls.</small>
+                    </div>
+                    <div class="api-help-box">
+                        <i class="fa-solid fa-key help-icon"></i>
+                        <div>
+                            <h4>Need a key?</h4>
+                            <p>You can get a free developer key with higher rate limits at <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio <i class="fa-solid fa-up-right-from-square"></i></a>.</p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" id="clear-key-btn">Clear Key</button>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full Screen Loader Overlay -->
+    <div id="loading-overlay" class="loading-overlay" style="display: none;">
+        <div class="loading-card text-center">
+            <div class="spinner-container">
+                <div class="spinner-glow"></div>
+                <i class="fa-solid fa-shield-halved spinner-icon animate-pulse"></i>
+            </div>
+            <h2>Running Skepticism Audit</h2>
+            <div class="loader-steps">
+                <div class="step-item active" id="step-0"><i class="fa-solid fa-circle-notch fa-spin"></i> Fetching research material...</div>
+                <div class="step-item" id="step-1"><i class="fa-regular fa-circle"></i> Extracting methodology & text segments...</div>
+                <div class="step-item" id="step-2"><i class="fa-regular fa-circle"></i> Analyzing statistical power & controls...</div>
+                <div class="step-item" id="step-3"><i class="fa-regular fa-circle"></i> Evaluation of claiming strength...</div>
+                <div class="step-item" id="step-4"><i class="fa-regular fa-circle"></i> Formatting skeptic audit matrix...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
