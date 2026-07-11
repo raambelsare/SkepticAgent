@@ -340,5 +340,6 @@ def read_index():
 
 if __name__ == "__main__":
     import uvicorn
-    # Start the FastAPI server on port 8000
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # Start the FastAPI server on port 8001 (or custom PORT)
+    port = int(os.environ.get("PORT", 8001))
+    uvicorn.run(app, host="127.0.0.1", port=port)
